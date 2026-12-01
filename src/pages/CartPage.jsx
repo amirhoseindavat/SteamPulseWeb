@@ -118,10 +118,12 @@ export default function CartPage({
 													item.formattedInitialPrice && (
 														<>
 															<del>{item.formattedInitialPrice}</del>
-															<em>{item.discountPercent}% OFF</em>
 														</>
 													)}
 												<b>{item.formattedPrice || "Price unavailable"}</b>
+												{item.discountPercent > 0 && item.formattedInitialPrice && (
+													<em>-{item.discountPercent}%</em>
+												)}
 											</span>
 										</span>
 										<ExternalLink size={15} />
