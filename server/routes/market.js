@@ -101,89 +101,92 @@ export function registerMarketRoutes(
 		},
 	];
 
-	const fetchOrderbook = async (currency) => {
-		const url = new URL("https://steamcommunity.com/market/orderbook");
-		url.searchParams.set("q", "Load");
-		url.searchParams.set(
-			"qp",
-			JSON.stringify([440, "Mann Co. Supply Crate Key"]),
-		);
-
-		const response = await fetchJson(url, {
-			headers: {
-				"User-Agent":
-					"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
-				Accept: "application/json, text/plain, */*",
-				Referer:
-					"https://steamcommunity.com/market/listings/440/Mann-Co.-Supply-Crate-Key/",
-				Origin: "https://steamcommunity.com",
-				Cookie: `steamCurrencyId=${currency}`,
-			},
-		});
-
-		const payload = response?.data;
-		if (payload?.success !== true || !payload?.data) {
-			throw new Error("Steam returned an invalid orderbook response.");
-		}
-
-		const orderbook = payload.data;
-		const actualCurrency = Number(orderbook.eCurrency);
-		if (!Number.isInteger(actualCurrency) || actualCurrency !== Number(currency)) {
-			throw new Error(
-				`Steam returned currency ${actualCurrency || "unknown"} instead of requested currency ${currency}.`,
-			);
-		}
-		return orderbook;
-	};
-
-	const formatCurrency = (amount, currencyCode) =>
-		amount == null
-			? null
-			: new Intl.NumberFormat("en-US", {
-					style: "currency",
-					currency: currencyCode,
-					minimumFractionDigits: 2,
-					maximumFractionDigits: 2,
-				}).format(amount);
-
 	app.get("/api/market-regions", async (_req, res) => {
 		try {
+			// This project intentionally uses item_nameid=1 for the TF2 key, as in the previously working setup.
+			const itemNameId = "1";
 			const results = await mapWithConcurrency(
 				TF2_MARKET_REGIONS,
 				2,
 				async (region) => {
-					const data = await fetchOrderbook(region.currency);
-					const lowest = Number(data.amtMinSellOrder);
-					const highestBuy = Number(data.amtMaxBuyOrder);
+					const url = new URL(
+						"https://steamcommunity.com/market/itemordershistogram",
+					);
+					// Country is ISO alpha-2 (e.g. US); currency is Steam’s numeric wallet currency ID (e.g. 1 for USD).
+					url.searchParams.set("country", region.country);
+					url.searchParams.set("language", "english");
+					url.searchParams.set("currency", String(region.currency));
+					url.searchParams.set("item_nameid", itemNameId);
+					url.searchParams.set("two_factor", "0");
+					url.searchParams.set("norender", "1");
+
+					const listingUrl =
+						"https://steamcommunity.com/market/listings/440/Mann-Co.-Supply-Crate-Key/";
+					const data = await fetchJson(url, {
+						headers: {
+							"User-Agent":
+								"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+							Accept: "application/json, text/plain, */*",
+							Referer: listingUrl,
+							Origin: "https://steamcommunity.com",
+						},
+					});
+
+					if (Number(data?.success) !== 1) {
+						throw new Error(
+							`Steam histogram returned success=${String(data?.success ?? "missing")} for ${region.code} (country=${region.country}, currency=${region.currency})`,
+						);
+					}
+
+					const lowest = Number(data.lowest_sell_order);
+					const highestBuy = Number(data.highest_buy_order);
+					const graphLowest =
+						Array.isArray(data.sell_order_graph) && data.sell_order_graph.length
+							? Number(data.sell_order_graph[0][0])
+							: NaN;
+					const graphHighestBuy =
+						Array.isArray(data.buy_order_graph) && data.buy_order_graph.length
+							? Number(data.buy_order_graph[0][0])
+							: NaN;
 					const price =
-						Number.isFinite(lowest) && lowest > 0 ? lowest / 100 : null;
+						Number.isFinite(lowest) && lowest > 0
+							? lowest / 100
+							: Number.isFinite(graphLowest) && graphLowest > 0
+								? graphLowest
+								: null;
 					const buyPrice =
 						Number.isFinite(highestBuy) && highestBuy > 0
 							? highestBuy / 100
-							: null;
+							: Number.isFinite(graphHighestBuy) && graphHighestBuy > 0
+								? graphHighestBuy
+								: null;
 					const net = price == null ? null : price * 0.87;
 					const previous = previousRegionalSellPrices.get(region.code);
 					const change =
 						price == null || previous == null ? null : price - previous;
 					if (price != null) previousRegionalSellPrices.set(region.code, price);
 
+					const prefix = String(data.price_prefix || "");
+					const suffix = String(data.price_suffix || "");
+					const fmt = (value) =>
+						value == null
+							? null
+							: `${prefix}${new Intl.NumberFormat("en-US", {
+									minimumFractionDigits: 2,
+									maximumFractionDigits: 2,
+								}).format(value)}${suffix}`;
+
 					return {
 						...region,
 						lowestSell: price,
-						lowestSellFormatted: formatCurrency(price, region.currencyCode),
+						lowestSellFormatted: fmt(price),
 						net: net == null ? null : Number(net.toFixed(2)),
-						netFormatted: formatCurrency(
-							net == null ? null : Number(net.toFixed(2)),
-							region.currencyCode,
-						),
+						netFormatted: fmt(net == null ? null : Number(net.toFixed(2))),
 						change: change == null ? null : Number(change.toFixed(2)),
-						changeFormatted:
-							change == null
-								? null
-								: formatCurrency(Math.abs(change), region.currencyCode),
+						changeFormatted: change == null ? null : fmt(Math.abs(change)),
 						highestBuy: buyPrice,
-						sellOrderCount: data.cSellOrders ?? null,
-						buyOrderCount: data.cBuyOrders ?? null,
+						sellOrderCount: data.sell_order_count ?? null,
+						buyOrderCount: data.buy_order_count ?? null,
 					};
 				},
 			);
@@ -213,7 +216,8 @@ export function registerMarketRoutes(
 			res.set("Cache-Control", "no-store");
 			res.json({
 				item: "Mann Co. Supply Crate Key",
-				source: "Steam Community Market orderbook",
+				itemNameId,
+				source: "Steam Community Market itemordershistogram",
 				fetchedAt: new Date().toISOString(),
 				regions,
 				failedRegions: failures,
@@ -227,17 +231,6 @@ export function registerMarketRoutes(
 		}
 	});
 
-	const TF2_KEY_PRICE_CURRENCY_CODES = {
-		US: "USD",
-		GB: "GBP",
-		DE: "EUR",
-		TR: "USD",
-		AR: "USD",
-		PL: "PLN",
-		UA: "UAH",
-		IN: "INR",
-		BR: "BRL",
-	};
 	const TF2_KEY_PRICE_CURRENCIES = {
 		US: 1, // USD
 		GB: 2, // GBP
@@ -319,24 +312,55 @@ export function registerMarketRoutes(
 
 		const request = (async () => {
 			const regionMeta = TF2_MARKET_REGIONS.find(
-				(item) => item.code === region || item.country === region,
-			) || { currency, currencyCode: TF2_KEY_PRICE_CURRENCY_CODES[region] };
-			const data = await fetchOrderbook(currency);
-			const rawSellOrder = Number(data?.amtMinSellOrder);
+				(item) => item.code === region,
+			) || { country: region, currency };
+			const url = new URL(
+				"https://steamcommunity.com/market/itemordershistogram",
+			);
+			url.searchParams.set("country", regionMeta.country);
+			url.searchParams.set("language", "english");
+			url.searchParams.set("currency", String(currency));
+			url.searchParams.set("item_nameid", "1");
+			url.searchParams.set("two_factor", "0");
+			url.searchParams.set("norender", "1");
+
+			const response = await fetch(url, {
+				headers: {
+					Accept: "application/json, text/plain, */*",
+					"User-Agent": "Mozilla/5.0 SteamPulseWeb/1.0",
+					Referer:
+						"https://steamcommunity.com/market/listings/440/Mann-Co.-Supply-Crate-Key/",
+					Origin: "https://steamcommunity.com",
+				},
+				signal: AbortSignal.timeout(10000),
+			});
+			if (!response.ok) {
+				const error = new Error(
+					`Steam histogram returned ${response.status} for ${region}.`,
+				);
+				error.status = response.status;
+				throw error;
+			}
+			const data = await response.json();
+			const rawSellOrder = Number(data?.lowest_sell_order);
+			const graphSellOrder = Array.isArray(data?.sell_order_graph)
+				? Number(data.sell_order_graph[0]?.[0])
+				: NaN;
 			const grossPrice =
-				Number.isFinite(rawSellOrder) && rawSellOrder > 0
+				Number(data?.success) === 1 && rawSellOrder > 0
 					? rawSellOrder / 100
-					: NaN;
+					: Number(data?.success) === 1 && graphSellOrder > 0
+						? graphSellOrder
+						: NaN;
 			if (!Number.isFinite(grossPrice) || grossPrice <= 0)
 				throw new Error(
-					`Steam did not return a valid orderbook key price for ${region}.`,
+					`Steam did not return a valid histogram key price for ${region}.`,
 				);
-
 			const netPrice = Number((grossPrice * 0.87).toFixed(2));
 			const value = {
 				region,
 				currency,
-				lowestPrice: formatCurrency(grossPrice, regionMeta.currencyCode || TF2_KEY_PRICE_CURRENCY_CODES[region]),
+				lowestPrice: `${String(data.price_prefix || "")}${grossPrice.toFixed(2)}${String(data.price_suffix || "")}`,
 				grossPrice,
 				feeRate: 0.13,
 				netPrice,
