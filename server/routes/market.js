@@ -125,7 +125,15 @@ export function registerMarketRoutes(
 		if (payload?.success !== true || !payload?.data) {
 			throw new Error("Steam returned an invalid orderbook response.");
 		}
-		return payload.data;
+
+		const orderbook = payload.data;
+		const actualCurrency = Number(orderbook.eCurrency);
+		if (!Number.isInteger(actualCurrency) || actualCurrency !== Number(currency)) {
+			throw new Error(
+				`Steam returned currency ${actualCurrency || "unknown"} instead of requested currency ${currency}.`,
+			);
+		}
+		return orderbook;
 	};
 
 	const formatCurrency = (amount, currencyCode) =>
