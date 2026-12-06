@@ -87,7 +87,7 @@ export const getRegionalKeyPrice = (region, signal) =>
 		`/api/key-price?region=${encodeURIComponent(region)}`,
 		withSignal(signal),
 		"Could not load this region's Steam key price.",
-		{ cacheTtl: 30000 },
+		{ cacheTtl: 3600000 },
 	);
 
 export const getMarketRegions = (signal) =>
@@ -95,7 +95,7 @@ export const getMarketRegions = (signal) =>
 		"/api/market-regions",
 		withSignal(signal),
 		"Could not load Steam Market regional prices.",
-		{ cacheTtl: 30000 },
+		{ cacheTtl: 3600000 },
 	);
 
 export const getCartDetails = (region, appIds, signal) =>

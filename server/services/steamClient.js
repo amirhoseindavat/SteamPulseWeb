@@ -11,6 +11,7 @@ let cooldownTimer = null;
 
 function getResponseCacheTtl(url) {
 	const value = String(url);
+	if (/\/market\/priceoverview\//i.test(value)) return 60 * 60 * 1000;
 	if (/\/api\/appdetails(?:\?|$)/i.test(value)) return 30 * 60 * 1000;
 	if (/ajaxgetdeckappcompatibilityreport|IStoreBrowseService\/GetItems|api\.steamcmd\.net\/v1\/info/i.test(value))
 		return 24 * 60 * 60 * 1000;

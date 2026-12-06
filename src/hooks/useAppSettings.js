@@ -1,8 +1,12 @@
+import { REGIONS } from "../config/regions";
 import { useEffect, useState } from "react";
 
 export function useAppSettings() {
 	const [region, setRegion] = useState(
-		() => localStorage.getItem("steampulse-region") || "US",
+		() => {
+			const savedRegion = localStorage.getItem("steampulse-region");
+			return REGIONS.some((item) => item.code === savedRegion) ? savedRegion : REGIONS[0].code;
+		},
 	);
 	const [steamProfile, setSteamProfile] = useState(
 		() => localStorage.getItem("steampulse-profile") || "",

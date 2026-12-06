@@ -94,7 +94,7 @@ export function useMarketData(region, currentPage) {
 			}
 		};
 		loadRegionalMarket();
-		const timer = setInterval(loadRegionalMarket, 60000);
+		const timer = setInterval(loadRegionalMarket, 3600000);
 		return () => {
 			cancelled = true;
 			clearInterval(timer);

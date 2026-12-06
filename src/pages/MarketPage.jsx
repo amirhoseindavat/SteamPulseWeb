@@ -44,8 +44,8 @@ export default function MarketPage({
 						<span className="section-kicker">
 							<Globe2 size={13} /> STEAM COMMUNITY MARKET
 						</span>
-						<h2>TF2 Key · Regional Histogram</h2>
-						<p>Live market sell orders from Steam's order histogram.</p>
+						<h2>TF2 Key · Regional Prices</h2>
+						<p>Lowest listings from Steam Community Market across regions.</p>
 					</div>
 					<span
 						className={
@@ -69,45 +69,11 @@ export default function MarketPage({
 				)}
 				{regionalMarketLoading && !regionalMarketData.length ? (
 					<div className="market-loading">
-						<LoaderCircle size={20} className="spin" /> Loading regional Steam
-						Market orders…
+						<LoaderCircle size={20} className="spin" /> Loading regional Steam Market prices…
 					</div>
 				) : (
 					<>
-						<div className="regional-order-summary">
-							<div className="regional-order-stat">
-								<span>Sell orders · Steam market</span>
-								<strong>
-									{(() => {
-										const value = Number(
-											String(
-												regionalMarketData.find((item) => item.code === "US")
-													?.sellOrderCount ?? "",
-											).replace(/[，,\s]/g, ""),
-										);
-										return Number.isFinite(value) && value > 0
-											? formatNumber(value)
-											: "—";
-									})()}
-								</strong>
-							</div>
-							<div className="regional-order-stat">
-								<span>Buy orders · Steam market</span>
-								<strong>
-									{(() => {
-										const value = Number(
-											String(
-												regionalMarketData.find((item) => item.code === "US")
-													?.buyOrderCount ?? "",
-											).replace(/[，,\s]/g, ""),
-										);
-										return Number.isFinite(value) && value > 0
-											? formatNumber(value)
-											: "—";
-									})()}
-								</strong>
-							</div>
-						</div>
+
 						<div className="regional-market-table-wrap">
 							<table className="regional-market-table">
 								<thead>
@@ -115,7 +81,6 @@ export default function MarketPage({
 										<th>Country / region</th>
 										<th>Lowest sell</th>
 										<th>Net estimate</th>
-										<th>Change</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -140,26 +105,6 @@ export default function MarketPage({
 											<td className="regional-net">
 												{item.netFormatted || "—"}
 											</td>
-											<td>
-												<span
-													className={
-														item.change == null
-															? "regional-change"
-															: item.change > 0
-																? "regional-change up"
-																: item.change < 0
-																	? "regional-change down"
-																	: "regional-change"
-													}>
-													{item.change == null
-														? "—"
-														: item.change > 0
-															? `▲ ${item.changeFormatted}`
-															: item.change < 0
-																? `▼ ${item.changeFormatted}`
-																: "—"}
-												</span>
-											</td>
 										</tr>
 									))}
 								</tbody>
@@ -168,8 +113,7 @@ export default function MarketPage({
 					</>
 				)}
 				<p className="market-footnote">
-					<Info size={14} /> Prices come from Steam Community Market order
-					histograms.{" "}
+					<Info size={14} /> Prices come from Steam Community Market price overview.{" "}
 					{regionalMarketUpdatedAt
 						? `Last Update: ${regionalMarketUpdatedAt.toLocaleTimeString()}.`
 						: ""}
