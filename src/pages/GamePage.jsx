@@ -127,7 +127,8 @@ export default function GamePage({
 		Number.isFinite(Number(game.metacritic.score));
 	const isDlcOrHardware = gameType === "dlc" || gameType === "hardware";
 	const isHardware = gameType === "hardware";
-	const showDeckCompatibility = !isDlcOrHardware && !game?.pre_purchase;
+	const showDeckCompatibility =
+		!isDlcOrHardware && !game?.coming_soon && !game?.pre_purchase;
 	const hasSteamCategories =
 		gameType !== "dlc" && (game?.categories || []).length > 0;
 	const typeLabel =
